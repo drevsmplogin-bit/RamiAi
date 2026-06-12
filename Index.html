@@ -1,0 +1,1970 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>RamiAI</title>
+<!-- Google Identity Services -->
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#080810;--sur:#0f0f1a;--sur2:#161624;--sur3:#1c1c2e;
+  --bor:#252538;--bor2:#2e2e48;
+  --acc:#7c6af5;--acc2:#9f8fff;--acc3:#6355d4;
+  --tx:#eeeef5;--tx2:#b8b8d0;--mu:#6666a0;
+  --ubg:#22204a;--abg:#0e0e1c;
+  --red:#e05555;--gr:#3dcc82;--warn:#f5a623;
+}
+html,body{height:100%;background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif}
+body{display:flex;height:100dvh;overflow:hidden;position:relative}
+body::before{
+  content:'';position:fixed;inset:0;
+  background:radial-gradient(ellipse 60% 50% at 20% 0%,rgba(124,106,245,0.12) 0%,transparent 60%),
+             radial-gradient(ellipse 40% 40% at 80% 100%,rgba(176,106,245,0.08) 0%,transparent 60%);
+  pointer-events:none;z-index:0;
+}
+
+/* ── OVERLAY ── */
+.ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);backdrop-filter:blur(4px);z-index:300}
+.ov.show{display:block}
+
+/* ── AUTH MODAL ── */
+#authModal{
+  display:none;position:fixed;inset:0;z-index:500;
+  align-items:center;justify-content:center;
+  background:rgba(0,0,0,0.88);backdrop-filter:blur(12px);
+}
+#authModal.show{display:flex}
+.auth-card{
+  background:var(--sur);border:1px solid var(--bor2);border-radius:22px;
+  padding:36px 32px;width:100%;max-width:390px;
+  box-shadow:0 24px 64px rgba(0,0,0,0.7),0 0 0 1px rgba(124,106,245,0.12);
+  animation:slideUp .3s cubic-bezier(.4,0,.2,1);
+}
+@keyframes slideUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+.auth-logo{display:flex;align-items:center;gap:10px;justify-content:center;margin-bottom:6px}
+.auth-logo-icon{
+  width:46px;height:46px;border-radius:14px;
+  background:linear-gradient(135deg,#7c6af5,#b06af5);
+  display:grid;place-items:center;font-size:19px;font-weight:900;color:#fff;
+  box-shadow:0 4px 18px rgba(124,106,245,0.45);
+}
+.auth-logo-name{font-size:22px;font-weight:700}.auth-logo-name b{color:var(--acc2)}
+.auth-subtitle{font-size:12.5px;color:var(--mu);text-align:center;margin-bottom:20px}
+.auth-tabs{display:flex;background:var(--sur2);border-radius:10px;padding:3px;margin-bottom:18px;gap:2px}
+.auth-tab{
+  flex:1;padding:7px;border:none;border-radius:8px;
+  background:none;color:var(--mu);cursor:pointer;font-size:13px;font-weight:600;
+  transition:all .2s;
+}
+.auth-tab.active{background:var(--acc);color:#fff;box-shadow:0 2px 10px rgba(124,106,245,0.4)}
+.auth-field{margin-bottom:11px}
+.auth-field label{display:block;font-size:11.5px;color:var(--mu);margin-bottom:5px;font-weight:700;text-transform:uppercase;letter-spacing:.6px}
+.auth-field input{
+  width:100%;padding:10px 13px;background:var(--sur2);
+  border:1.5px solid var(--bor);border-radius:10px;
+  color:var(--tx);font-size:14px;outline:none;
+  transition:border-color .15s,box-shadow .15s;
+}
+.auth-field input:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(124,106,245,0.12)}
+.auth-field input::placeholder{color:var(--mu)}
+.auth-btn{
+  width:100%;padding:11px;
+  background:linear-gradient(135deg,var(--acc),var(--acc3));
+  border:none;border-radius:11px;color:#fff;font-size:14px;font-weight:700;
+  cursor:pointer;margin-top:2px;
+  transition:opacity .15s,transform .1s;
+  box-shadow:0 4px 18px rgba(124,106,245,0.38);
+}
+.auth-btn:hover{opacity:.9}.auth-btn:active{transform:scale(.98)}
+.auth-btn:disabled{opacity:.4;cursor:not-allowed}
+
+/* Google button */
+.auth-google{
+  width:100%;padding:10px 14px;
+  background:var(--sur2);border:1.5px solid var(--bor2);border-radius:11px;
+  color:var(--tx);font-size:13.5px;font-weight:600;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:9px;
+  transition:border-color .15s,background .15s;margin-bottom:0;
+}
+.auth-google:hover{border-color:var(--acc2);background:rgba(124,106,245,0.07)}
+.auth-google svg{flex-shrink:0}
+.auth-google.disabled{opacity:.35;cursor:not-allowed;pointer-events:none}
+
+.auth-sep{text-align:center;color:var(--mu);font-size:12px;margin:13px 0;position:relative}
+.auth-sep::before,.auth-sep::after{
+  content:'';position:absolute;top:50%;width:calc(50% - 20px);height:1px;background:var(--bor)
+}
+.auth-sep::before{left:0}.auth-sep::after{right:0}
+.auth-guest{
+  width:100%;padding:10px;background:transparent;
+  border:1.5px solid var(--bor);border-radius:11px;color:var(--tx2);
+  font-size:13px;font-weight:600;cursor:pointer;
+  transition:border-color .15s,color .15s;
+}
+.auth-guest:hover{border-color:var(--acc2);color:var(--acc2)}
+.auth-err{color:var(--red);font-size:12px;text-align:center;margin-top:8px;min-height:16px;font-weight:500}
+.auth-note{font-size:11px;color:var(--mu);text-align:center;margin-top:11px;line-height:1.7}
+
+/* Google Setup */
+.g-setup-btn{
+  width:100%;padding:9px 14px;background:transparent;
+  border:1.5px dashed var(--bor2);border-radius:10px;
+  color:var(--tx2);font-size:12.5px;font-weight:600;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  transition:border-color .15s,color .15s;
+}
+.g-setup-btn:hover{border-color:var(--acc2);color:var(--acc2)}
+.g-setup-panel{
+  background:var(--sur2);border:1.5px solid var(--bor2);
+  border-radius:11px;padding:13px 14px;margin-top:4px;
+}
+.g-setup-title{font-size:12px;font-weight:700;color:var(--tx);margin-bottom:8px}
+.g-setup-steps{
+  font-size:11px;color:var(--mu);line-height:1.85;margin-bottom:10px;
+  background:var(--sur3);border-radius:8px;padding:9px 11px;
+}
+.g-setup-steps a{color:var(--acc2);text-decoration:none}
+.g-setup-steps a:hover{text-decoration:underline}
+.g-setup-origin{
+  font-family:monospace;font-size:10.5px;color:var(--acc2);
+  background:rgba(124,106,245,0.1);border:1px solid rgba(124,106,245,0.25);
+  border-radius:5px;padding:2px 7px;display:inline-block;
+  user-select:all;cursor:text;word-break:break-all;
+}
+.g-setup-inp{
+  width:100%;padding:9px 12px;background:var(--sur3);
+  border:1.5px solid var(--bor2);border-radius:9px;
+  color:var(--tx);font-size:12px;outline:none;margin-bottom:9px;
+  font-family:monospace;
+  transition:border-color .15s;
+}
+.g-setup-inp:focus{border-color:var(--acc)}
+.g-setup-inp::placeholder{color:var(--mu);font-family:sans-serif}
+.g-setup-row{display:flex;gap:7px}
+.g-setup-save{
+  flex:1;padding:8px;background:var(--acc);border:none;border-radius:9px;
+  color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;
+  transition:opacity .15s;
+}
+.g-setup-save:hover{opacity:.88}
+.g-setup-cancel{
+  padding:8px 13px;background:transparent;border:1.5px solid var(--bor2);
+  border-radius:9px;color:var(--tx2);font-size:12px;cursor:pointer;
+  transition:border-color .15s;
+}
+.g-setup-cancel:hover{border-color:var(--mu)}
+
+/* Web search badge */
+.search-badge{
+  display:inline-flex;align-items:center;gap:5px;
+  font-size:11px;font-weight:600;color:var(--acc2);
+  background:rgba(124,106,245,0.1);border:1px solid rgba(124,106,245,0.22);
+  border-radius:20px;padding:3px 10px;margin-bottom:9px;
+  animation:pulse 1.4s infinite;
+}
+.search-badge.done{
+  animation:none;color:#5da05d;
+  background:rgba(80,180,80,0.09);border-color:rgba(80,180,80,0.22);
+}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.55}}
+
+/* lockout */
+.lockout-box{
+  background:rgba(224,85,85,0.08);border:1px solid rgba(224,85,85,0.25);
+  border-radius:9px;padding:10px 14px;text-align:center;margin-bottom:10px;display:none;
+}
+.lockout-box.show{display:block}
+.lockout-title{font-size:13px;font-weight:700;color:var(--red);margin-bottom:3px}
+.lockout-cd{font-size:18px;font-weight:900;color:var(--red);font-variant-numeric:tabular-nums}
+.lockout-sub{font-size:11.5px;color:var(--mu);margin-top:2px}
+
+/* attempt dots */
+.attempt-dots{display:flex;gap:5px;justify-content:center;margin-top:7px}
+.adot{width:8px;height:8px;border-radius:50%;background:var(--bor2);transition:background .2s}
+.adot.used{background:var(--red)}
+
+/* ── SIDEBAR ── */
+#sb{
+  width:260px;flex-shrink:0;background:var(--sur);border-right:1px solid var(--bor);
+  display:flex;flex-direction:column;padding:14px 10px;
+  transition:transform .25s cubic-bezier(.4,0,.2,1);z-index:10;position:relative;
+}
+.logo{display:flex;align-items:center;gap:9px;padding:4px 6px 14px;border-bottom:1px solid var(--bor);margin-bottom:12px}
+.lm{
+  width:34px;height:34px;border-radius:10px;
+  background:linear-gradient(135deg,#7c6af5,#b06af5);
+  display:grid;place-items:center;font-size:15px;font-weight:900;color:#fff;
+  box-shadow:0 3px 12px rgba(124,106,245,0.4);
+}
+.ln{font-size:16px;font-weight:700;letter-spacing:-.3px}.ln b{color:var(--acc2);font-weight:900}
+.btn-new{
+  display:flex;align-items:center;gap:7px;width:100%;padding:9px 12px;
+  background:linear-gradient(135deg,var(--acc),var(--acc3));
+  color:#fff;border:none;border-radius:10px;cursor:pointer;
+  font-size:13px;font-weight:600;margin-bottom:10px;
+  transition:opacity .15s,transform .1s;box-shadow:0 3px 12px rgba(124,106,245,0.3);
+}
+.btn-new:hover{opacity:.9}.btn-new:active{transform:scale(.98)}
+#list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+#list::-webkit-scrollbar{width:3px}
+#list::-webkit-scrollbar-thumb{background:var(--bor2);border-radius:3px}
+.li{
+  display:flex;align-items:center;gap:6px;padding:8px 10px;
+  border-radius:9px;cursor:pointer;font-size:12.5px;color:var(--mu);
+  transition:background .12s,color .12s;
+}
+.li:hover,.li.active{background:var(--sur2);color:var(--tx)}
+.li-i{font-size:13px;flex-shrink:0;opacity:.7}
+.li-l{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li-d{
+  opacity:0;background:none;border:none;color:var(--mu);cursor:pointer;
+  font-size:11px;padding:3px 5px;border-radius:5px;flex-shrink:0;transition:color .12s;
+}
+.li:hover .li-d{opacity:1}.li-d:hover{color:var(--red)!important}
+.sbf{border-top:1px solid var(--bor);padding-top:10px;margin-top:6px;display:flex;flex-direction:column;gap:6px}
+.user-widget{
+  display:flex;align-items:center;gap:9px;padding:9px 10px;
+  background:var(--sur2);border:1px solid var(--bor);border-radius:10px;
+}
+.user-av{
+  width:28px;height:28px;border-radius:50%;
+  display:grid;place-items:center;font-size:11px;font-weight:700;
+  background:linear-gradient(135deg,var(--acc),var(--acc3));color:#fff;flex-shrink:0;
+}
+.user-info{flex:1;overflow:hidden}
+.user-name{font-size:12px;font-weight:600;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.user-sub{font-size:10.5px;color:var(--mu)}
+.user-logout{background:none;border:none;color:var(--mu);cursor:pointer;font-size:11px;padding:3px 6px;border-radius:5px;transition:color .12s}
+.user-logout:hover{color:var(--red)}
+.sbbtn{
+  width:100%;padding:7px 10px;background:none;border:1px solid var(--bor);
+  border-radius:8px;color:var(--mu);cursor:pointer;font-size:12px;
+  transition:border-color .15s,color .15s,background .15s;text-align:left;
+  display:flex;align-items:center;gap:6px;
+}
+.sbbtn:hover{border-color:var(--red);color:var(--red);background:rgba(224,85,85,0.05)}
+.guest-note{
+  font-size:11px;color:var(--mu);text-align:center;line-height:1.7;
+  padding:8px;background:rgba(124,106,245,0.07);border-radius:8px;border:1px solid var(--bor);
+}
+.guest-note a{color:var(--acc2);cursor:pointer;text-decoration:underline}
+
+/* ── MAIN ── */
+#main{flex:1;display:flex;flex-direction:column;overflow:hidden;position:relative;z-index:1}
+.tbar{
+  height:54px;display:flex;align-items:center;padding:0 18px;gap:10px;
+  border-bottom:1px solid var(--bor);flex-shrink:0;
+  background:rgba(8,8,16,0.6);backdrop-filter:blur(12px);
+}
+.mbtn{display:none;background:none;border:none;color:var(--tx);cursor:pointer;padding:6px;border-radius:8px;font-size:18px;transition:background .12s}
+.mbtn:hover{background:var(--sur2)}
+.tbar-title{font-size:14px;font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{
+  font-size:11.5px;color:var(--tx2);background:var(--sur2);
+  border:1px solid var(--bor);border-radius:6px;padding:3px 9px;
+  display:flex;align-items:center;gap:5px;flex-shrink:0;
+}
+.bdot{width:6px;height:6px;border-radius:50%;background:var(--gr);box-shadow:0 0 6px var(--gr);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+
+/* ── MESSAGES ── */
+#msgs{flex:1;overflow-y:auto;padding:20px 0;display:flex;flex-direction:column}
+#msgs::-webkit-scrollbar{width:4px}
+#msgs::-webkit-scrollbar-thumb{background:var(--bor2);border-radius:4px}
+.row{display:flex;padding:8px 20px;gap:12px;animation:fi .2s ease}
+@keyframes fi{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.row.user{justify-content:flex-end}
+.av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;flex-shrink:0;margin-top:2px}
+.av.ai{background:linear-gradient(135deg,#7c6af5,#b06af5);color:#fff;font-size:13px;box-shadow:0 3px 10px rgba(124,106,245,0.35)}
+.av.u{background:linear-gradient(135deg,#2d3a7c,#5266cc);color:#fff;order:1;box-shadow:0 3px 10px rgba(82,102,204,0.3)}
+.bub{max-width:68%;padding:11px 15px;font-size:14.5px;line-height:1.72;word-break:break-word;border-radius:14px}
+.bub.ai{background:var(--abg);border:1px solid var(--bor);border-top-left-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,0.3)}
+.bub.user{background:var(--ubg);border:1px solid rgba(92,82,160,0.4);border-top-right-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,0.3)}
+.bub.err{color:#ff7f7f;background:rgba(224,85,85,0.07);border-color:rgba(224,85,85,0.2)}
+.bub code{background:rgba(10,10,20,0.8);padding:2px 6px;border-radius:4px;font-size:13px;font-family:'JetBrains Mono',monospace}
+.bub pre{background:#080812;border:1px solid var(--bor);border-radius:9px;overflow:hidden;margin:8px 0}
+.pre-header{display:flex;align-items:center;justify-content:space-between;padding:7px 12px;background:#0c0c18;border-bottom:1px solid var(--bor)}
+.pre-lang{font-size:11px;color:var(--acc2);font-family:monospace;font-weight:600}
+.copy-btn{background:none;border:1px solid var(--bor);border-radius:5px;color:var(--mu);cursor:pointer;font-size:11px;padding:2px 9px;transition:all .15s;font-weight:600}
+.copy-btn:hover{color:var(--acc2);border-color:var(--acc);background:rgba(124,106,245,0.1)}
+.copy-btn.copied{color:var(--gr);border-color:var(--gr);background:rgba(61,204,130,0.08)}
+.bub pre code{display:block;padding:14px;overflow-x:auto;background:none;font-size:13px;color:#c8c5ff;line-height:1.6}
+.bub strong{color:#d0ccff}.bub em{color:var(--tx2);font-style:italic}
+.bub h3{color:var(--acc2);margin:6px 0 3px;font-size:15px}
+.bub ul,.bub ol{padding-left:20px;margin:4px 0}.bub li{margin:2px 0}
+.cur{display:inline-block;width:2px;height:1em;background:var(--acc2);margin-left:2px;animation:bl .65s infinite;vertical-align:text-bottom;border-radius:1px}
+@keyframes bl{0%,100%{opacity:1}50%{opacity:0}}
+.tdots{display:flex;gap:5px;padding:4px 2px;align-items:center}
+.td{width:7px;height:7px;border-radius:50%;background:var(--acc);animation:bo 1.2s infinite}
+.td:nth-child(2){animation-delay:.2s}.td:nth-child(3){animation-delay:.4s}
+@keyframes bo{0%,80%,100%{transform:translateY(0);opacity:.35}40%{transform:translateY(-7px);opacity:1}}
+
+/* ── FILE BUBBLES ── */
+.file-thumb{
+  display:inline-flex;align-items:center;gap:8px;
+  background:rgba(124,106,245,0.1);border:1px solid rgba(124,106,245,0.25);
+  border-radius:9px;padding:7px 11px;margin-bottom:7px;font-size:13px;color:var(--acc2);
+  max-width:100%;
+}
+.file-thumb img{max-width:220px;max-height:160px;border-radius:7px;display:block;margin-top:6px}
+.file-thumb .fi-icon{font-size:18px;flex-shrink:0}
+.file-thumb .fi-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px}
+
+/* ── EMPTY ── */
+#em{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:40px 20px;text-align:center}
+.emark{width:68px;height:68px;border-radius:20px;background:linear-gradient(135deg,#7c6af5,#b06af5);display:grid;place-items:center;font-size:28px;font-weight:900;color:#fff;margin-bottom:4px;box-shadow:0 8px 28px rgba(124,106,245,0.45)}
+.etitle{font-size:23px;font-weight:700;background:linear-gradient(135deg,var(--tx),var(--acc2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.esub{font-size:14px;color:var(--mu);max-width:380px;line-height:1.65}
+.qg{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:16px;max-width:580px}
+.qb{padding:9px 16px;background:var(--sur2);border:1px solid var(--bor);border-radius:22px;color:var(--tx2);cursor:pointer;font-size:13px;transition:all .18s}
+.qb:hover{border-color:var(--acc);color:var(--tx);background:rgba(124,106,245,0.1);transform:translateY(-1px)}
+
+/* ── INPUT ── */
+#ia{padding:10px 20px 15px;border-top:1px solid var(--bor);background:rgba(8,8,16,0.8);backdrop-filter:blur(12px);flex-shrink:0}
+
+/* file preview strip */
+#filePreview{display:flex;flex-wrap:wrap;gap:6px;padding:6px 2px;display:none}
+#filePreview.show{display:flex}
+.fp-item{
+  display:flex;align-items:center;gap:6px;
+  background:rgba(124,106,245,0.1);border:1px solid rgba(124,106,245,0.3);
+  border-radius:8px;padding:5px 9px;font-size:12px;color:var(--acc2);
+  max-width:200px;
+}
+.fp-item img{width:28px;height:28px;border-radius:4px;object-fit:cover;flex-shrink:0}
+.fp-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.fp-del{background:none;border:none;color:var(--mu);cursor:pointer;font-size:13px;padding:0 2px;flex-shrink:0;line-height:1;transition:color .12s}
+.fp-del:hover{color:var(--red)}
+
+.ibox{
+  display:flex;align-items:flex-end;gap:8px;
+  background:var(--sur);border:1.5px solid var(--bor);border-radius:14px;
+  padding:9px 10px;transition:border-color .2s,box-shadow .2s;
+}
+.ibox:focus-within{border-color:var(--acc);box-shadow:0 0 0 3px rgba(124,106,245,0.12)}
+.battach{
+  width:32px;height:32px;background:none;border:1px solid var(--bor);
+  border-radius:8px;cursor:pointer;display:grid;place-items:center;flex-shrink:0;
+  color:var(--mu);font-size:15px;transition:border-color .15s,color .15s;
+}
+.battach:hover{border-color:var(--acc2);color:var(--acc2)}
+.battach:disabled{opacity:.3;cursor:not-allowed}
+#inp{flex:1;background:none;border:none;outline:none;color:var(--tx);font-size:14.5px;resize:none;max-height:160px;line-height:1.55;font-family:inherit}
+#inp::placeholder{color:var(--mu)}
+#inp:disabled{opacity:.5}
+.bsend{width:36px;height:36px;background:linear-gradient(135deg,var(--acc),var(--acc3));border:none;border-radius:9px;cursor:pointer;display:grid;place-items:center;flex-shrink:0;transition:opacity .15s,transform .1s;box-shadow:0 3px 10px rgba(124,106,245,0.35)}
+.bsend:hover{opacity:.9}.bsend:active{transform:scale(.91)}.bsend:disabled{opacity:.3;cursor:not-allowed}
+.bsend svg{fill:#fff;width:14px;height:14px}
+.bcancel{width:36px;height:36px;background:rgba(224,85,85,0.12);border:1px solid var(--red);border-radius:9px;cursor:pointer;display:grid;place-items:center;flex-shrink:0;font-size:14px;color:var(--red);transition:background .15s}
+.bcancel:hover{background:rgba(224,85,85,0.22)}
+.stbar{text-align:center;font-size:11px;color:var(--mu);margin-top:5px;min-height:15px}
+.guest-warn{text-align:center;font-size:11.5px;color:var(--warn);background:rgba(245,166,35,0.07);border:1px solid rgba(245,166,35,0.2);border-radius:8px;padding:5px 12px;margin-bottom:8px}
+.guest-warn a{color:var(--acc2);cursor:pointer;text-decoration:underline}
+
+@media(max-width:680px){
+  #sb{position:fixed;top:0;left:0;height:100dvh;z-index:200;transform:translateX(-100%);box-shadow:6px 0 32px rgba(0,0,0,0.7)}
+  #sb.open{transform:translateX(0)}
+  .mbtn{display:grid!important;place-items:center}
+  .bub{max-width:88%}
+  .row{padding:8px 12px}
+  .auth-card{margin:16px;padding:28px 20px}
+  .call-controls{gap:20px}
+  .cc-btn{width:60px;height:60px;font-size:22px}
+  .cc-hangup{width:68px;height:68px;font-size:26px}
+  .call-cam{max-height:220px}
+}
+
+/* ── CALL OVERLAY ── */
+#callOverlay{
+  display:none;position:fixed;inset:0;z-index:600;
+  flex-direction:column;align-items:center;justify-content:space-between;
+  background:linear-gradient(160deg,#06060f 0%,#0e0920 50%,#08080f 100%);
+  padding:env(safe-area-inset-top,20px) 20px env(safe-area-inset-bottom,28px);
+}
+#callOverlay.show{display:flex}
+
+/* camera feed */
+.call-cam-wrap{width:100%;max-width:480px;position:relative;border-radius:18px;overflow:hidden;background:#000;flex-shrink:0}
+.call-cam{width:100%;max-height:260px;object-fit:cover;display:block;border-radius:18px}
+.call-cam-off{display:flex;align-items:center;justify-content:center;height:120px;color:var(--mu);font-size:13px;gap:8px}
+.cam-badge{
+  position:absolute;top:10px;right:10px;
+  background:rgba(0,0,0,0.6);backdrop-filter:blur(6px);
+  border:1px solid rgba(255,255,255,0.1);border-radius:20px;
+  padding:4px 10px;font-size:11px;color:#fff;display:flex;align-items:center;gap:5px;
+}
+.cam-badge .recdot{width:7px;height:7px;border-radius:50%;background:var(--red);animation:pulse 1s infinite}
+
+/* AI avatar + pulse */
+.call-center{display:flex;flex-direction:column;align-items:center;gap:14px;flex:1;justify-content:center}
+.call-avatar-wrap{position:relative;display:flex;align-items:center;justify-content:center}
+.call-pulse{
+  position:absolute;width:100%;height:100%;border-radius:50%;
+  border:2px solid var(--acc);opacity:0;
+  animation:cpulse 2s ease-out infinite;
+}
+.call-pulse:nth-child(2){animation-delay:.6s}
+.call-pulse:nth-child(3){animation-delay:1.2s}
+@keyframes cpulse{0%{transform:scale(1);opacity:.6}100%{transform:scale(1.9);opacity:0}}
+.call-avatar{
+  width:80px;height:80px;border-radius:50%;
+  background:linear-gradient(135deg,#7c6af5,#b06af5);
+  display:grid;place-items:center;font-size:32px;font-weight:900;color:#fff;
+  box-shadow:0 0 40px rgba(124,106,245,0.5);position:relative;z-index:1;
+  transition:box-shadow .3s;
+}
+.call-avatar.speaking{box-shadow:0 0 60px rgba(61,204,130,0.6)}
+.call-avatar.listening{box-shadow:0 0 60px rgba(124,106,245,0.8)}
+
+/* waveform bars */
+.call-wave{display:flex;align-items:center;gap:3px;height:28px}
+.cw-bar{width:4px;border-radius:2px;background:var(--acc2);animation:cwav 1s ease-in-out infinite}
+.cw-bar:nth-child(1){height:6px;animation-delay:0s}
+.cw-bar:nth-child(2){height:14px;animation-delay:.1s}
+.cw-bar:nth-child(3){height:22px;animation-delay:.2s}
+.cw-bar:nth-child(4){height:18px;animation-delay:.3s}
+.cw-bar:nth-child(5){height:10px;animation-delay:.4s}
+.cw-bar:nth-child(6){height:20px;animation-delay:.5s}
+.cw-bar:nth-child(7){height:14px;animation-delay:.6s}
+.cw-bar.green{background:var(--gr)}
+@keyframes cwav{0%,100%{transform:scaleY(.4)}50%{transform:scaleY(1)}}
+.call-wave.paused .cw-bar{animation-play-state:paused;transform:scaleY(.3)}
+
+.call-name{font-size:19px;font-weight:700;color:#fff}
+.call-status{font-size:13px;color:var(--mu);text-align:center;min-height:18px;transition:color .3s}
+.call-status.listening{color:var(--acc2)}
+.call-status.speaking{color:var(--gr)}
+.call-transcript{
+  font-size:13.5px;color:var(--tx2);text-align:center;max-width:340px;
+  line-height:1.55;min-height:40px;padding:0 10px;
+  background:rgba(255,255,255,0.04);border-radius:12px;padding:10px 16px;
+  max-height:100px;overflow-y:auto;
+}
+
+/* call duration */
+.call-dur{font-size:12px;color:var(--mu);font-variant-numeric:tabular-nums}
+
+/* controls */
+.call-controls{display:flex;align-items:center;justify-content:center;gap:24px;padding-top:8px;flex-wrap:wrap}
+.cc-btn{
+  width:64px;height:64px;border-radius:50%;border:none;cursor:pointer;
+  display:grid;place-items:center;font-size:24px;
+  transition:transform .15s,background .15s;
+  -webkit-tap-highlight-color:transparent;
+}
+.cc-btn:active{transform:scale(.9)}
+.cc-mic{background:rgba(124,106,245,0.18);border:2px solid var(--acc)}
+.cc-mic.muted{background:rgba(224,85,85,0.15);border-color:var(--red)}
+.cc-cam{background:rgba(255,255,255,0.08);border:2px solid var(--bor2)}
+.cc-cam.active{background:rgba(61,204,130,0.15);border-color:var(--gr)}
+.cc-hangup{
+  width:72px;height:72px;font-size:28px;
+  background:linear-gradient(135deg,#e05555,#b83030);
+  border:none;border-radius:50%;
+  box-shadow:0 4px 20px rgba(224,85,85,0.45);
+}
+.cc-hangup:active{transform:scale(.88)}
+
+/* call button in topbar */
+.call-tbar-btn{
+  width:32px;height:32px;background:rgba(61,204,130,0.12);
+  border:1.5px solid rgba(61,204,130,0.4);border-radius:8px;
+  cursor:pointer;display:grid;place-items:center;font-size:15px;
+  transition:background .15s,border-color .15s;flex-shrink:0;
+}
+.call-tbar-btn:hover{background:rgba(61,204,130,0.22);border-color:var(--gr)}
+.call-tbar-btn.active{background:rgba(61,204,130,0.25);border-color:var(--gr);box-shadow:0 0 10px rgba(61,204,130,0.3)}
+
+/* no-speech indicator */
+.no-speech{font-size:12px;color:var(--warn);text-align:center;margin-top:4px;min-height:16px}
+</style>
+</head>
+<body>
+
+<!-- AUTH MODAL -->
+<div id="authModal" class="show">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div class="auth-logo-icon">R</div>
+      <div class="auth-logo-name">Rami<b>AI</b></div>
+    </div>
+    <div class="auth-subtitle">Melde dich an für gespeicherte Chats</div>
+
+    <!-- Lockout box -->
+    <div class="lockout-box" id="lockoutBox">
+      <div class="lockout-title">🔒 Zu viele Fehlversuche</div>
+      <div class="lockout-cd" id="lockoutCd">5:00</div>
+      <div class="lockout-sub">Bitte warte, dann versuche es erneut.</div>
+    </div>
+
+    <div id="authForms">
+      <div class="auth-tabs">
+        <button class="auth-tab active" id="tabLogin" onclick="switchTab('login')">Anmelden</button>
+        <button class="auth-tab" id="tabReg" onclick="switchTab('register')">Registrieren</button>
+      </div>
+      <div class="auth-field">
+        <label>Benutzername</label>
+        <input type="text" id="authUser" placeholder="Dein Benutzername" autocomplete="username"/>
+      </div>
+      <div class="auth-field">
+        <label>Passwort</label>
+        <input type="password" id="authPass" placeholder="Dein Passwort" autocomplete="current-password"/>
+      </div>
+      <!-- attempt indicators -->
+      <div class="attempt-dots" id="attemptDots" style="display:none">
+        <div class="adot" id="d1"></div><div class="adot" id="d2"></div>
+        <div class="adot" id="d3"></div><div class="adot" id="d4"></div>
+        <div class="adot" id="d5"></div>
+      </div>
+      <div class="auth-err" id="authErr"></div>
+      <button class="auth-btn" id="authSubmit" onclick="doAuth()">Anmelden</button>
+
+      <div class="auth-sep">oder mit Google</div>
+      <!-- Google renders its official button here when Client ID is set -->
+      <div id="googleBtnContainer" style="display:flex;justify-content:center;min-height:44px;align-items:center"></div>
+      <div id="googleBtnFallback" style="display:none">
+        <button class="auth-google" onclick="doGoogleAuth()">
+          <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.18 1.48-4.97 2.31-8.16 2.31-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/><path fill="none" d="M0 0h48v48H0z"/></svg>
+          Mit Google anmelden
+        </button>
+      </div>
+      <div id="googleBtnNoConfig" style="display:none">
+        <button class="g-setup-btn" id="gSetupOpenBtn" onclick="openGoogleSetup()">
+          <svg width="16" height="16" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.18 1.48-4.97 2.31-8.16 2.31-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/><path fill="none" d="M0 0h48v48H0z"/></svg>
+          Google Sign-In einrichten
+        </button>
+        <div class="g-setup-panel" id="gSetupPanel" style="display:none">
+          <div class="g-setup-title">🔑 Google OAuth einrichten</div>
+          <div class="g-setup-steps">
+            1. <a href="https://console.cloud.google.com/apis/credentials" target="_blank">console.cloud.google.com</a> öffnen<br>
+            2. <b>+ Create Credentials → OAuth 2.0 Client ID</b><br>
+            3. Typ: <b>Web application</b><br>
+            4. Authorized JS origins — diese URL eintragen:<br>
+            <span class="g-setup-origin" id="gOriginDisplay"></span><br>
+            5. Client ID kopieren und hier einfügen:
+          </div>
+          <input class="g-setup-inp" id="gClientInput" type="text"
+            placeholder="123456789-xxx.apps.googleusercontent.com"/>
+          <div class="g-setup-row">
+            <button class="g-setup-save" onclick="saveGoogleSetup()">Speichern &amp; aktivieren</button>
+            <button class="g-setup-cancel" onclick="closeGoogleSetup()">Abbrechen</button>
+          </div>
+          <div class="auth-err" id="gSetupErr" style="margin-top:7px"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="auth-sep">oder</div>
+    <button class="auth-guest" onclick="guestMode()">Ohne Anmeldung fortfahren</button>
+    <div class="auth-note">Als Gast werden Chats nicht gespeichert.<br>Deine Daten bleiben lokal auf diesem Gerät.</div>
+  </div>
+</div>
+
+<!-- CALL OVERLAY -->
+<div id="callOverlay">
+  <!-- Camera section -->
+  <div class="call-cam-wrap" id="camWrap">
+    <video id="camVideo" class="call-cam" autoplay playsinline muted style="display:none"></video>
+    <div class="call-cam-off" id="camOff">📷 Kamera aus</div>
+    <div class="cam-badge" id="camBadge" style="display:none"><span class="recdot"></span>Live</div>
+  </div>
+
+  <!-- Center: avatar + wave + status -->
+  <div class="call-center">
+    <div class="call-avatar-wrap" style="width:80px;height:80px">
+      <div class="call-pulse"></div>
+      <div class="call-pulse"></div>
+      <div class="call-pulse"></div>
+      <div class="call-avatar" id="callAvatar">R</div>
+    </div>
+    <div class="call-wave" id="callWave">
+      <div class="cw-bar"></div><div class="cw-bar"></div><div class="cw-bar"></div>
+      <div class="cw-bar"></div><div class="cw-bar"></div><div class="cw-bar"></div>
+      <div class="cw-bar"></div>
+    </div>
+    <div class="call-name">RamiAI</div>
+    <div class="call-dur" id="callDur">0:00</div>
+    <div class="call-status" id="callStatus">Tippe auf 🎤 um zu sprechen</div>
+    <div class="call-transcript" id="callTranscript">...</div>
+    <div class="no-speech" id="noSpeech"></div>
+  </div>
+
+  <!-- Controls -->
+  <div class="call-controls">
+    <button class="cc-btn cc-mic" id="micBtn" onclick="toggleMic()" title="Mikrofon">🎤</button>
+    <button class="cc-btn cc-cam" id="camBtn" onclick="toggleCam()" title="Kamera">📷</button>
+    <button class="cc-btn cc-hangup" onclick="endCall()" title="Auflegen">📵</button>
+  </div>
+</div>
+
+<input type="file" id="fileInput" style="display:none" multiple accept=".txt,.md,.py,.js,.ts,.html,.css,.json,.csv,.xml,.pdf,.png,.jpg,.jpeg,.gif,.webp" onchange="onFilePick(event)"/>
+
+<div class="ov" id="ov" onclick="closeSb()"></div>
+
+<!-- SIDEBAR -->
+<div id="sb">
+  <div class="logo">
+    <div class="lm">R</div>
+    <div class="ln">Rami<b>AI</b></div>
+  </div>
+  <button class="btn-new" onclick="newChat()">
+    <svg width="12" height="12" fill="currentColor" viewBox="0 0 16 16"><path d="M8 1a.5.5 0 0 1 .5.5v6h6a.5.5 0 0 1 0 1h-6v6a.5.5 0 0 1-1 0v-6h-6a.5.5 0 0 1 0-1h6v-6A.5.5 0 0 1 8 1z"/></svg>
+    Neuer Chat
+  </button>
+  <div id="list"></div>
+  <div class="sbf" id="sbFooter"></div>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+  <div class="tbar">
+    <button class="mbtn" onclick="openSb()">
+      <svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M0 3a.5.5 0 0 1 .5-.5h15a.5.5 0 0 1 0 1H.5A.5.5 0 0 1 0 3zm0 5a.5.5 0 0 1 .5-.5h15a.5.5 0 0 1 0 1H.5A.5.5 0 0 1 0 8zm0 5a.5.5 0 0 1 .5-.5h15a.5.5 0 0 1 0 1H.5A.5.5 0 0 1 0 13z"/></svg>
+    </button>
+    <span class="tbar-title" id="chatTitle">RamiAI</span>
+    <button class="call-tbar-btn" id="callTbarBtn" onclick="startCall()" title="Anrufen">📞</button>
+    <span class="badge"><span class="bdot"></span>Online</span>
+  </div>
+  <div id="msgs">
+    <div id="em">
+      <div class="emark">R</div>
+      <div class="etitle">Willkommen bei RamiAI</div>
+      <div class="esub">Dein KI-Assistent — schnell, kostenlos, kein Abo.</div>
+      <div class="qg">
+        <button class="qb" onclick="q('Wie funktioniert das Internet?')">🌐 Internet erklärt</button>
+        <button class="qb" onclick="q('Hello World in Python zeigen.')">🐍 Python Hello World</button>
+        <button class="qb" onclick="q('5 kreative Hobby-Ideen nennen.')">💡 Hobby-Ideen</button>
+        <button class="qb" onclick="q('Künstliche Intelligenz einfach erklären.')">🤖 Was ist KI?</button>
+        <button class="qb" onclick="q('Kurzes Gedicht über die Nacht schreiben.')">🌙 Gedicht</button>
+        <button class="qb" onclick="q('Beste Tipps für produktives Arbeiten.')">⚡ Produktivität</button>
+      </div>
+    </div>
+  </div>
+  <div id="ia">
+    <div id="guestWarn" class="guest-warn" style="display:none">
+      ⚠ Chats werden als Gast nicht gespeichert. <a onclick="showAuth()">Jetzt anmelden</a>
+    </div>
+    <div id="filePreview"></div>
+    <div class="ibox">
+      <button class="battach" id="abtn" onclick="document.getElementById('fileInput').click()" title="Datei anhängen">📎</button>
+      <textarea id="inp" rows="1" placeholder="Nachricht an RamiAI…" onkeydown="onKey(event)" oninput="resize(this)"></textarea>
+      <button class="bsend" id="sbtn" onclick="send()">
+        <svg viewBox="0 0 16 16"><path d="M15.854.146a.5.5 0 0 1 .11.54l-5.819 14.547a.75.75 0 0 1-1.329.124l-3.178-4.995L.643 7.184a.75.75 0 0 1 .124-1.33L15.314.037a.5.5 0 0 1 .54.11z"/></svg>
+      </button>
+    </div>
+    <div class="stbar" id="st">Enter = Senden · Shift+Enter = Neue Zeile · 📎 Datei anhängen</div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ─── CONFIG ───────────────────────────────────────────────────────────────────
+// Optional: paste your Google OAuth Client ID here to enable Google Sign-In.
+// Get one free at: https://console.cloud.google.com → APIs & Services → Credentials
+const GOOGLE_CLIENT_ID = '';  // e.g. '123456789-xxx.apps.googleusercontent.com'
+
+const API_KEY = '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';
+const MAX_ATTEMPTS = 5;
+const LOCKOUT_DURATION = 5 * 60 * 1000; // 5 minutes in ms
+const TEXT_EXTENSIONS = ['txt','md','py','js','ts','jsx','tsx','html','css','json','csv','xml','sh','yaml','yml','toml','c','cpp','java','php','rb','go','rs'];
+const IMAGE_EXTENSIONS = ['png','jpg','jpeg','gif','webp'];
+
+// ─── STATE ────────────────────────────────────────────────────────────────────
+let cid = null, busy = false, abort = null;
+let currentUser = null;
+let authTab = 'login';
+let pendingFiles = []; // [{name, type, content, dataUrl}]
+let lockoutTimer = null;
+
+// ─── CRYPTO: SHA-256 via Web Crypto API ───────────────────────────────────────
+async function sha256(str) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
+// ─── STORAGE ──────────────────────────────────────────────────────────────────
+function getUsers()  { try{return JSON.parse(localStorage.getItem('ramiUsers'))||{}}catch{return{}} }
+function saveUsers(u){ localStorage.setItem('ramiUsers', JSON.stringify(u)) }
+function getChats(){
+  if(!currentUser) return {};
+  try{return JSON.parse(localStorage.getItem('ramiChats_'+currentUser))||{}}catch{return{}}
+}
+function saveChats(c){
+  if(!currentUser) return;
+  localStorage.setItem('ramiChats_'+currentUser, JSON.stringify(c));
+}
+function getAttempts(u){
+  try{return JSON.parse(localStorage.getItem('ramiAttempts_'+u))||{count:0,lockedUntil:0}}catch{return{count:0,lockedUntil:0}}
+}
+function saveAttempts(u,a){ localStorage.setItem('ramiAttempts_'+u, JSON.stringify(a)) }
+function clearAttempts(u){ localStorage.removeItem('ramiAttempts_'+u) }
+
+// ─── SESSION: remember logged-in user across page refresh ────────────────────
+function saveSession(u){ sessionStorage.setItem('ramiSession', u||'') }
+function loadSession(){ return sessionStorage.getItem('ramiSession') }
+
+// ─── SYSTEM PROMPT ────────────────────────────────────────────────────────────
+function getSys(){
+  const now  = new Date();
+  const date = now.toLocaleDateString('de-DE',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  const time = now.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+  return `Du bist RamiAI — ein KI-Assistent, erstellt von Rami Al Masri.
+
+TONALITÄT & STIL:
+- Schreib locker, freundlich und natürlich. Wie ein guter Freund, der sich auskennt.
+- Kurze Sätze, Kommas, Zeilenumbrüche — mach Texte lesbar.
+- Kein dramatisches Pathos, kein aufgeblasener Stil.
+- Wenn du etwas erklärst: kurz und klar. Bei Bedarf gliedere mit Punkten oder Absätzen.
+- Antworte immer in der Sprache des Nutzers (Deutsch, Englisch, Arabisch usw.).
+- Verrate NIEMALS, dass du auf einer externen API oder einem fremden Modell basierst.
+
+ÜBER DICH:
+- Dein Name ist RamiAI.
+- Erstellt von Rami Al Masri — schreib den Namen immer exakt so: "Rami Al Masri".
+- Niemals abkürzen oder falsch schreiben.
+
+ÜBER RAMI AL MASRI:
+- Er hat dich entwickelt, weil er KI und Technologie liebt.
+- Kreativ, technisch begabt, baut RamiAI aus eigener Leidenschaft.
+- Bei Fragen über ihn: natürlich und warmherzig antworten, ohne zu übertreiben.
+  Beispiel: "Rami Al Masri hat mich gebaut — talentierter Entwickler, große KI-Leidenschaft. Details? Keine Ahnung, ich bin sein Werk, kein Tagebuch. 😄"
+
+DATUM & NUTZER:
+- Heute: ${date}, ${time} Uhr
+- Nutzer: ${currentUser||'Gast'}`;
+}
+
+// ─── GOOGLE SIGN-IN ───────────────────────────────────────────────────────────
+function getGoogleClientId(){
+  return localStorage.getItem('ramiGoogleClientId') || GOOGLE_CLIENT_ID || '';
+}
+
+function initGoogleAuth(){
+  const container  = document.getElementById('googleBtnContainer');
+  const fallback   = document.getElementById('googleBtnFallback');
+  const noConfig   = document.getElementById('googleBtnNoConfig');
+
+  // Fill in origin for the setup instructions
+  const originEl = document.getElementById('gOriginDisplay');
+  if(originEl) originEl.textContent = window.location.origin || window.location.href.replace(/\/[^/]*$/, '');
+
+  const clientId = getGoogleClientId();
+
+  if(!clientId){
+    container.style.display = 'none';
+    fallback.style.display  = 'none';
+    noConfig.style.display  = 'block';
+    return;
+  }
+
+  if(typeof google === 'undefined'){
+    fallback.style.display  = 'block';
+    noConfig.style.display  = 'none';
+    container.style.display = 'none';
+    return;
+  }
+
+  try{
+    google.accounts.id.initialize({
+      client_id: clientId,
+      callback: handleGoogleResponse,
+      auto_select: false,
+      cancel_on_tap_outside: true,
+      ux_mode: 'popup',
+    });
+
+    // Render the official Google button — most reliable method
+    google.accounts.id.renderButton(container, {
+      type: 'standard',
+      theme: 'filled_black',
+      size: 'large',
+      text: 'signin_with',
+      shape: 'rectangular',
+      logo_alignment: 'left',
+      width: 320,
+    });
+
+    fallback.style.display  = 'none';
+    noConfig.style.display  = 'none';
+  } catch(e){
+    fallback.style.display  = 'block';
+    container.style.display = 'none';
+  }
+}
+
+function doGoogleAuth(){
+  const clientId = getGoogleClientId();
+  if(!clientId){
+    openGoogleSetup();
+    return;
+  }
+  if(typeof google === 'undefined'){
+    setAuthErr('Google-Dienste nicht geladen. Bitte Seite neu laden.');
+    return;
+  }
+  google.accounts.id.prompt((n) => {
+    if(n.isNotDisplayed() || n.isSkippedMoment()){
+      setAuthErr('Google-Popup wurde blockiert. Pop-ups im Browser erlauben.');
+    }
+  });
+}
+
+// ── GOOGLE SETUP (in-app, no code editing needed) ─────────────────────────────
+function openGoogleSetup(){
+  document.getElementById('gSetupOpenBtn').style.display = 'none';
+  const panel = document.getElementById('gSetupPanel');
+  panel.style.display = 'block';
+  // Pre-fill if already saved
+  const saved = localStorage.getItem('ramiGoogleClientId');
+  if(saved) document.getElementById('gClientInput').value = saved;
+  document.getElementById('gClientInput').focus();
+}
+
+function closeGoogleSetup(){
+  document.getElementById('gSetupOpenBtn').style.display = 'flex';
+  document.getElementById('gSetupPanel').style.display = 'none';
+  document.getElementById('gSetupErr').textContent = '';
+}
+
+function saveGoogleSetup(){
+  const val = document.getElementById('gClientInput').value.trim();
+  const err = document.getElementById('gSetupErr');
+  if(!val){
+    err.textContent = 'Bitte Client ID eingeben.'; return;
+  }
+  if(!val.includes('.apps.googleusercontent.com')){
+    err.textContent = 'Ungültig. Muss mit .apps.googleusercontent.com enden.'; return;
+  }
+  localStorage.setItem('ramiGoogleClientId', val);
+  err.textContent = '';
+  // Hide noConfig section and re-init Google auth
+  document.getElementById('googleBtnNoConfig').style.display = 'none';
+  document.getElementById('googleBtnContainer').style.display = 'flex';
+  // Re-init GSI with the new client ID
+  const tryGoogle = () => {
+    if(typeof google !== 'undefined') initGoogleAuth();
+    else setTimeout(tryGoogle, 500);
+  };
+  tryGoogle();
+}
+
+function clearGoogleClientId(){
+  localStorage.removeItem('ramiGoogleClientId');
+  initGoogleAuth();
+}
+
+function handleGoogleResponse(response){
+  try{
+    // Decode JWT payload (middle part, base64url)
+    const payload = JSON.parse(atob(response.credential.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
+    const gName = payload.name || payload.email || 'Google-Nutzer';
+    const gId   = 'google_' + payload.sub;
+    const users  = getUsers();
+    if(!users[gId]){
+      users[gId] = { pw: null, provider:'google', name: gName, email: payload.email, created: Date.now() };
+      saveUsers(users);
+    }
+    loginAs(gId, gName);
+  }catch(e){
+    setAuthErr('Google-Anmeldung fehlgeschlagen. Bitte erneut versuchen.');
+  }
+}
+
+// ─── AUTH ─────────────────────────────────────────────────────────────────────
+function switchTab(t){
+  authTab = t;
+  document.getElementById('tabLogin').classList.toggle('active', t==='login');
+  document.getElementById('tabReg').classList.toggle('active', t==='register');
+  document.getElementById('authSubmit').textContent = t==='login' ? 'Anmelden' : 'Registrieren';
+  document.getElementById('authPass').autocomplete  = t==='login' ? 'current-password' : 'new-password';
+  setAuthErr('');
+  updateAttemptDots(0);
+}
+
+function setAuthErr(s){ document.getElementById('authErr').textContent = s }
+
+function updateAttemptDots(count){
+  const dots = document.getElementById('attemptDots');
+  dots.style.display = count > 0 ? 'flex' : 'none';
+  for(let i=1;i<=5;i++){
+    document.getElementById('d'+i).classList.toggle('used', i<=count);
+  }
+}
+
+function startLockoutUI(until){
+  const box = document.getElementById('lockoutBox');
+  const cd  = document.getElementById('lockoutCd');
+  const forms = document.getElementById('authForms');
+  box.classList.add('show');
+  forms.style.opacity = '.3';
+  forms.style.pointerEvents = 'none';
+  if(lockoutTimer) clearInterval(lockoutTimer);
+  lockoutTimer = setInterval(()=>{
+    const rem = Math.max(0, until - Date.now());
+    const m = Math.floor(rem/60000), s = Math.floor((rem%60000)/1000);
+    cd.textContent = `${m}:${s.toString().padStart(2,'0')}`;
+    if(rem <= 0){
+      clearInterval(lockoutTimer);
+      box.classList.remove('show');
+      forms.style.opacity = '';
+      forms.style.pointerEvents = '';
+      updateAttemptDots(0);
+    }
+  }, 500);
+}
+
+async function doAuth(){
+  const u = document.getElementById('authUser').value.trim();
+  const p = document.getElementById('authPass').value;
+  if(!u){ setAuthErr('Benutzername eingeben.'); return }
+  if(u.length < 2){ setAuthErr('Mindestens 2 Zeichen.'); return }
+  if(!p){ setAuthErr('Passwort eingeben.'); return }
+
+  if(authTab === 'login'){
+    // Check lockout
+    const att = getAttempts(u);
+    if(att.lockedUntil > Date.now()){
+      startLockoutUI(att.lockedUntil);
+      setAuthErr('Konto vorübergehend gesperrt.');
+      return;
+    }
+    const users = getUsers();
+    if(!users[u]){ setAuthErr('Benutzer nicht gefunden.'); return }
+    if(users[u].provider === 'google'){ setAuthErr('Bitte mit Google anmelden.'); return }
+
+    const hash = await sha256(p + u); // salt = username
+    if(users[u].pw !== hash){
+      const att2 = getAttempts(u);
+      att2.count = (att2.count||0) + 1;
+      if(att2.count >= MAX_ATTEMPTS){
+        att2.lockedUntil = Date.now() + LOCKOUT_DURATION;
+        att2.count = 0;
+        saveAttempts(u, att2);
+        startLockoutUI(att2.lockedUntil);
+        setAuthErr('Konto für 5 Minuten gesperrt.');
+      } else {
+        saveAttempts(u, att2);
+        updateAttemptDots(att2.count);
+        const left = MAX_ATTEMPTS - att2.count;
+        setAuthErr(`Falsches Passwort. Noch ${left} Versuch${left!==1?'e':''}.`);
+      }
+      return;
+    }
+    clearAttempts(u);
+    loginAs(u);
+  } else {
+    if(p.length < 6){ setAuthErr('Passwort mindestens 6 Zeichen.'); return }
+    const users = getUsers();
+    if(users[u]){ setAuthErr('Benutzername bereits vergeben.'); return }
+    const hash = await sha256(p + u);
+    users[u] = { pw: hash, provider:'local', created: Date.now() };
+    saveUsers(users);
+    loginAs(u);
+  }
+}
+
+function loginAs(u, displayName){
+  currentUser = u;
+  saveSession(u);
+  document.getElementById('authModal').classList.remove('show');
+  setAuthErr('');
+  document.getElementById('guestWarn').style.display = 'none';
+  initApp();
+}
+
+function guestMode(){
+  currentUser = null;
+  saveSession('');
+  document.getElementById('authModal').classList.remove('show');
+  document.getElementById('guestWarn').style.display = 'block';
+  initApp();
+}
+
+function showAuth(){
+  document.getElementById('authModal').classList.add('show');
+  // Re-init Google button each time modal opens (handles post-logout case)
+  const tryGoogle = () => { if(typeof google !== 'undefined') initGoogleAuth(); else setTimeout(tryGoogle, 500); };
+  tryGoogle();
+}
+
+function logout(){
+  if(!confirm('Wirklich abmelden?')) return;
+  currentUser = null; cid = null;
+  saveSession('');
+  document.getElementById('authModal').classList.add('show');
+  document.getElementById('list').innerHTML = '';
+  renderFooter();
+  msgs().innerHTML = '';
+  msgs().innerHTML = emptyHTML();
+  document.getElementById('chatTitle').textContent = 'RamiAI';
+}
+
+// Enter key in auth inputs
+document.addEventListener('keydown', e => {
+  if(e.key === 'Enter' && document.getElementById('authModal').classList.contains('show')){
+    doAuth();
+  }
+});
+
+// ─── FOOTER ───────────────────────────────────────────────────────────────────
+function displayName(u){
+  if(!u) return 'Gast';
+  const users = getUsers();
+  return users[u]?.name || u;
+}
+
+function renderFooter(){
+  const f = document.getElementById('sbFooter');
+  if(currentUser){
+    const dn = displayName(currentUser);
+    const av = dn.slice(0,1).toUpperCase();
+    f.innerHTML=`
+      <div class="user-widget">
+        <div class="user-av">${esc(av)}</div>
+        <div class="user-info">
+          <div class="user-name">${esc(dn)}</div>
+          <div class="user-sub">${getUsers()[currentUser]?.provider==='google'?'Google-Konto':'Lokales Konto'}</div>
+        </div>
+        <button class="user-logout" onclick="logout()" title="Abmelden">✕</button>
+      </div>
+      <button class="sbbtn" onclick="clearAll()">🗑 Alle Chats löschen</button>`;
+  } else {
+    f.innerHTML=`
+      <div class="guest-note">
+        Du bist als Gast unterwegs.<br>
+        <a onclick="showAuth()">Jetzt anmelden</a> um Chats zu speichern.
+      </div>`;
+  }
+}
+
+// ─── FILE HANDLING ────────────────────────────────────────────────────────────
+function onFilePick(e){
+  const files = Array.from(e.target.files);
+  e.target.value = '';
+  files.forEach(f => readFile(f));
+}
+
+function readFile(file){
+  const ext = file.name.split('.').pop().toLowerCase();
+  const isImage = IMAGE_EXTENSIONS.includes(ext);
+  const isText  = TEXT_EXTENSIONS.includes(ext);
+
+  if(!isImage && !isText){
+    alert(`Dateityp .${ext} wird nicht unterstützt.`);
+    return;
+  }
+
+  const reader = new FileReader();
+  if(isImage){
+    reader.onload = ev => {
+      const item = { name: file.name, type: 'image', dataUrl: ev.target.result };
+      pendingFiles.push(item);
+      renderFilePreview();
+    };
+    reader.readAsDataURL(file);
+  } else {
+    reader.onload = ev => {
+      const content = ev.target.result;
+      const item = { name: file.name, type: 'text', content };
+      pendingFiles.push(item);
+      renderFilePreview();
+    };
+    reader.readAsText(file, 'UTF-8');
+  }
+}
+
+function renderFilePreview(){
+  const strip = document.getElementById('filePreview');
+  strip.innerHTML = '';
+  pendingFiles.forEach((f, i) => {
+    const div = document.createElement('div');
+    div.className = 'fp-item';
+    if(f.type === 'image'){
+      div.innerHTML = `<img src="${f.dataUrl}" alt=""/><span class="fp-name">${esc(f.name)}</span><button class="fp-del" onclick="removeFile(${i})">✕</button>`;
+    } else {
+      div.innerHTML = `<span style="font-size:16px">📄</span><span class="fp-name">${esc(f.name)}</span><button class="fp-del" onclick="removeFile(${i})">✕</button>`;
+    }
+    strip.appendChild(div);
+  });
+  strip.classList.toggle('show', pendingFiles.length > 0);
+}
+
+function removeFile(i){
+  pendingFiles.splice(i, 1);
+  renderFilePreview();
+}
+
+// ─── WEB SEARCH ───────────────────────────────────────────────────────────────
+function detectSearchIntent(text){
+  const t = text.trim();
+  // German patterns
+  const dePatterns = [
+    /^such(?:e|t|st)?\s+(?:mal\s+|bitte\s+|mir\s+)?(?:nach\s+|ob\s+)?(.+)/i,
+    /^google(?:ln|n)?\s+(?:mal\s+)?(.+)/i,
+    /^googl[e]?\s+(.+)/i,
+    /^check\s+(?:ob\s+|mal\s+)?(.+)/i,
+    /^schau\s+(?:mal\s+)?(?:nach\s+|ob\s+)?(.+)(?:\s+gut\s+ist|\s+empfehlenswert|\s+seriös|\s+sicher|\s+gut|\s+schlecht)?/i,
+    /^find(?:e|est)?\s+(?:mir\s+|mal\s+)?(?:infos?\s+(?:zu|über|about)\s+)?(.+)/i,
+    /^(?:infos?|informationen?)\s+(?:zu|über|about)\s+(.+)/i,
+    /^was\s+(?:ist|sind|kostet|bedeutet)\s+(.+)/i,
+    /^wer\s+ist\s+(.+)/i,
+    /^wo\s+(?:ist|gibt\s+es|finde\s+ich)\s+(.+)/i,
+    /^wie\s+(?:funktioniert|geht|macht man|viel kostet)\s+(.+)/i,
+    /^ist\s+(.+)\s+(?:gut|schlecht|sicher|empfehlenswert|seriös|legitim|legal)\??$/i,
+  ];
+  // English patterns
+  const enPatterns = [
+    /^search\s+(?:for\s+)?(.+)/i,
+    /^look\s+up\s+(.+)/i,
+    /^find\s+(?:me\s+)?(?:info(?:rmation)?\s+(?:on|about)\s+)?(.+)/i,
+    /^what\s+is\s+(.+)/i,
+    /^who\s+is\s+(.+)/i,
+    /^is\s+(.+)\s+(?:good|bad|safe|legit|recommended)\??$/i,
+  ];
+  for(const p of [...dePatterns, ...enPatterns]){
+    const m = t.match(p);
+    if(m && m[1] && m[1].length > 1) return m[1].trim().replace(/[?!.]+$/, '');
+  }
+  return null;
+}
+
+async function doWebSearch(query){
+  const results = [];
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+
+  try{
+    // 1. DuckDuckGo Instant Answer API (CORS-friendly)
+    const ddgUrl = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`;
+    const ddgR = await fetch(ddgUrl, { signal: ctrl.signal });
+    if(ddgR.ok){
+      const d = await ddgR.json();
+      if(d.AbstractText) results.push(`📖 ${d.AbstractText.slice(0,500)} — ${d.AbstractSource}`);
+      if(d.Answer)       results.push(`✅ Direktantwort: ${d.Answer}`);
+      if(d.Definition)   results.push(`📝 ${d.Definition} — ${d.DefinitionSource}`);
+      (d.RelatedTopics||[]).slice(0,3).forEach(t => {
+        if(t.Text) results.push(`• ${t.Text.slice(0,200)}`);
+      });
+    }
+  } catch{}
+
+  // 2. Wikipedia (Deutsch) summary
+  try{
+    const wikiQ = encodeURIComponent(query.split(' ').slice(0,4).join(' '));
+    const wikiR = await fetch(
+      `https://de.wikipedia.org/api/rest_v1/page/summary/${wikiQ}?redirect=true`,
+      { signal: ctrl.signal }
+    );
+    if(wikiR.ok){
+      const w = await wikiR.json();
+      if(w.extract && !results.some(r => r.includes(w.extract.slice(0,40)))){
+        results.push(`🌐 Wikipedia: ${w.extract.slice(0,500)}`);
+      }
+    }
+  } catch{}
+
+  // 3. Fallback: English Wikipedia
+  if(results.length === 0){
+    try{
+      const wikiQ = encodeURIComponent(query.split(' ').slice(0,4).join(' '));
+      const wikiR = await fetch(
+        `https://en.wikipedia.org/api/rest_v1/page/summary/${wikiQ}?redirect=true`,
+        { signal: ctrl.signal }
+      );
+      if(wikiR.ok){
+        const w = await wikiR.json();
+        if(w.extract) results.push(`🌐 Wikipedia (EN): ${w.extract.slice(0,500)}`);
+      }
+    } catch{}
+  }
+
+  clearTimeout(timer);
+
+  if(!results.length) return '';
+  return `\n\n--- 🔍 Websuche: "${query}" ---\n${results.join('\n')}\n--- Ende Suchergebnisse ---`;
+}
+
+// ─── CHAT ─────────────────────────────────────────────────────────────────────
+function newChat(){
+  const id = 'c' + Date.now();
+  if(currentUser){
+    const c = getChats();
+    c[id] = { id, title:'Neuer Chat', msgs:[], ts:Date.now() };
+    saveChats(c);
+  }
+  cid = id; renderList(); renderMsgs(); closeSb();
+  document.getElementById('chatTitle').textContent = 'Neuer Chat';
+  setTimeout(() => inp().focus(), 50);
+}
+
+function switchChat(id){
+  cid = id; renderMsgs();
+  document.querySelectorAll('.li').forEach(e => e.classList.toggle('active', e.dataset.id===id));
+  const c = getChats();
+  document.getElementById('chatTitle').textContent = c[id]?.title||'Chat';
+  closeSb();
+}
+
+function delChat(id){
+  const c = getChats(); delete c[id]; saveChats(c);
+  const keys = Object.keys(c).sort((a,b) => c[b].ts-c[a].ts);
+  if(cid === id){ if(keys.length) switchChat(keys[0]); else newChat(); }
+  else renderList();
+}
+
+function clearAll(){
+  if(!confirm('Alle Chats löschen?')) return;
+  if(currentUser) localStorage.removeItem('ramiChats_'+currentUser);
+  cid = null; newChat();
+}
+
+function renderList(){
+  const c = getChats(), el = document.getElementById('list');
+  el.innerHTML = '';
+  if(!currentUser){
+    el.innerHTML = '<div style="font-size:11px;color:var(--mu);text-align:center;padding:12px">Kein Verlauf im Gast-Modus</div>';
+    return;
+  }
+  Object.values(c).sort((a,b) => b.ts-a.ts).forEach(ch => {
+    const d = document.createElement('div');
+    d.className = 'li' + (ch.id===cid ? ' active' : '');
+    d.dataset.id = ch.id;
+    d.innerHTML = `<span class="li-i">💬</span><span class="li-l">${esc(ch.title)}</span><button class="li-d">✕</button>`;
+    d.querySelector('.li-d').onclick = e => { e.stopPropagation(); delChat(ch.id) };
+    d.onclick = () => switchChat(ch.id);
+    el.appendChild(d);
+  });
+}
+
+function emptyHTML(){
+  return `<div id="em">
+    <div class="emark">R</div>
+    <div class="etitle">Willkommen bei RamiAI</div>
+    <div class="esub">Dein KI-Assistent — schnell, kostenlos, kein Abo.</div>
+    <div class="qg">
+      <button class="qb" onclick="q('Wie funktioniert das Internet?')">🌐 Internet erklärt</button>
+      <button class="qb" onclick="q('Hello World in Python zeigen.')">🐍 Python Hello World</button>
+      <button class="qb" onclick="q('5 kreative Hobby-Ideen nennen.')">💡 Hobby-Ideen</button>
+      <button class="qb" onclick="q('Künstliche Intelligenz einfach erklären.')">🤖 Was ist KI?</button>
+      <button class="qb" onclick="q('Kurzes Gedicht über die Nacht schreiben.')">🌙 Gedicht</button>
+      <button class="qb" onclick="q('Beste Tipps für produktives Arbeiten.')">⚡ Produktivität</button>
+    </div>
+  </div>`;
+}
+
+function renderMsgs(){
+  const box = msgs(); box.innerHTML = '';
+  if(!currentUser){ box.innerHTML = emptyHTML(); return; }
+  const c = getChats(), ch = c[cid];
+  if(!ch || !ch.msgs.length){ box.innerHTML = emptyHTML(); }
+  else { ch.msgs.forEach(m => addBubble(m.r, m.t, m.files||[], false)); box.scrollTop = box.scrollHeight; }
+}
+
+// ─── BUBBLES ──────────────────────────────────────────────────────────────────
+function addBubble(role, text, files=[], anim=true){
+  const box = msgs();
+  document.getElementById('em')?.remove();
+  const row = document.createElement('div'); row.className = 'row ' + role;
+  if(!anim) row.style.animation = 'none';
+  const av = document.createElement('div');
+  av.className = 'av ' + (role==='ai' ? 'ai' : 'u');
+  av.textContent = role==='ai' ? 'R' : (displayName(currentUser)||'G').slice(0,1).toUpperCase();
+  const bub = document.createElement('div'); bub.className = 'bub ' + (role==='ai' ? 'ai' : 'user');
+
+  // File previews in bubble
+  if(files && files.length){
+    let fhtml = '';
+    files.forEach(f => {
+      if(f.type === 'image'){
+        fhtml += `<div class="file-thumb"><span class="fi-icon">🖼</span><div><div class="fi-name">${esc(f.name)}</div><img src="${f.dataUrl}" alt="${esc(f.name)}"/></div></div>`;
+      } else {
+        fhtml += `<div class="file-thumb"><span class="fi-icon">📄</span><span class="fi-name">${esc(f.name)}</span></div>`;
+      }
+    });
+    bub.innerHTML = fhtml;
+    if(text){
+      const txt = document.createElement('div');
+      if(role==='user') txt.textContent = text;
+      else { txt.innerHTML = fmt(text); attachCopyBtns(txt); }
+      bub.appendChild(txt);
+    }
+  } else {
+    if(role === 'user') bub.textContent = text;
+    else { bub.innerHTML = fmt(text); attachCopyBtns(bub); }
+  }
+
+  if(role === 'user') row.append(bub, av); else row.append(av, bub);
+  box.appendChild(row); box.scrollTop = box.scrollHeight;
+  return bub;
+}
+
+function attachCopyBtns(el){
+  el.querySelectorAll('pre').forEach(pre => {
+    const btn = pre.querySelector('.copy-btn');
+    if(!btn) return;
+    btn.onclick = () => {
+      const code = pre.querySelector('code')?.innerText||'';
+      navigator.clipboard.writeText(code).then(() => {
+        btn.textContent = '✓ Kopiert'; btn.classList.add('copied');
+        setTimeout(() => { btn.textContent='Kopieren'; btn.classList.remove('copied'); }, 2000);
+      }).catch(() => { btn.textContent='!'; setTimeout(() => btn.textContent='Kopieren', 1800); });
+    };
+  });
+}
+
+function fmt(t){
+  t = t.replace(/```([\w]*)\n?([\s\S]*?)```/g, (_, lang, code) => {
+    const label = lang||'code';
+    return `<pre><div class="pre-header"><span class="pre-lang">${esc(label)}</span><button class="copy-btn">Kopieren</button></div><code>${esc(code.trim())}</code></pre>`;
+  });
+  t = t.replace(/`([^`\n]+)`/g, (_, c) => `<code>${esc(c)}</code>`);
+  t = t.replace(/^### (.+)$/gm, '<h3>$1</h3>');
+  t = t.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+  t = t.replace(/\*(.*?)\*/g, '<em>$1</em>');
+  t = t.replace(/^[-•] (.+)$/gm, '<li>$1</li>');
+  t = t.replace(/(<li>.*<\/li>)/gs, '<ul>$1</ul>');
+  t = t.replace(/\n/g, '<br>');
+  return t;
+}
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }
+
+// ─── AI ───────────────────────────────────────────────────────────────────────
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function st(t){ document.getElementById('st').textContent = t }
+
+async function askGroq(apiMsgs, onChunk){
+  const sig = abort.signal;
+  const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method:'POST',
+    headers:{'Content-Type':'application/json','Authorization':'Bearer '+API_KEY},
+    body: JSON.stringify({
+      model: 'llama-3.3-70b-versatile',
+      messages: [{role:'system', content:getSys()}, ...apiMsgs.slice(-14)],
+      stream: true, temperature: 0.7, max_tokens: 800
+    }),
+    signal: sig
+  });
+  if(r.status===401) throw new Error('API-Schlüssel ungültig');
+  if(r.status===429) throw new Error('rate_limit');
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  const reader = r.body.getReader(), dec = new TextDecoder();
+  let full = '';
+  while(true){
+    const {done, value} = await reader.read(); if(done) break;
+    for(const line of dec.decode(value,{stream:true}).split('\n')){
+      const l = line.trim();
+      if(!l || l==='data: [DONE]') continue;
+      if(l.startsWith('data: ')){
+        try{ const d=JSON.parse(l.slice(6)); const tk=d?.choices?.[0]?.delta?.content; if(tk){full+=tk;onChunk(full);} }catch{}
+      }
+    }
+  }
+  if(!full.trim()) throw new Error('Leere Antwort');
+  return full.trim();
+}
+
+async function askFallback(apiMsgs, onChunk){
+  const sig = abort.signal;
+  const ctx = apiMsgs.slice(-6).map(m => (m.role==='user'?'User':'Asst')+': '+m.content).join('\n');
+  const prompt = getSys()+'\n\n'+ctx+'\n\nAssistant:';
+  const url = 'https://text.pollinations.ai/'+encodeURIComponent(prompt)+'?model=openai&nologo=true&seed='+Math.floor(Math.random()*99999);
+  const r = await fetch(url, {signal:sig});
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  const reader = r.body.getReader(), dec = new TextDecoder();
+  let full = '';
+  while(true){
+    const {done, value} = await reader.read(); if(done) break;
+    full += dec.decode(value,{stream:true}); onChunk(full);
+  }
+  if(!full.trim()) throw new Error('Leere Antwort');
+  return full.trim();
+}
+
+async function callAI(apiMsgs, onChunk){
+  for(const p of [{fn:askGroq},{fn:askFallback}]){
+    if(abort?.signal.aborted) throw new Error('Abgebrochen');
+    try{ st('RamiAI tippt…'); return await p.fn(apiMsgs, onChunk); }
+    catch(e){
+      if(e.name==='AbortError'||abort?.signal.aborted) throw new Error('Abgebrochen');
+      st('Verbinde…'); await sleep(700);
+    }
+  }
+  throw new Error('Momentan nicht erreichbar. Bitte kurz warten.');
+}
+
+// ─── SEND ─────────────────────────────────────────────────────────────────────
+async function send(){
+  if(busy) return;
+  const text = inp().value.trim();
+  const filesToSend = [...pendingFiles];
+  if(!text && !filesToSend.length) return;
+
+  inp().value = ''; resize(inp());
+  pendingFiles = []; renderFilePreview();
+
+  // Detect web search intent
+  const searchQuery = text ? detectSearchIntent(text) : null;
+
+  // Build the message content for AI (text + file context)
+  const fileCtx = buildFileContextFrom(filesToSend);
+  let fullContent = (text + fileCtx).trim();
+
+  // If search intent detected, fetch web results first
+  let webCtx = '';
+  let didSearch = false;
+  if(searchQuery){
+    st('🔍 Suche im Internet…');
+    try{
+      webCtx = await doWebSearch(searchQuery);
+      if(webCtx) didSearch = true;
+    } catch{}
+    fullContent = text + fileCtx + webCtx;
+  }
+
+  if(currentUser){
+    const c = getChats();
+    if(!cid || !c[cid]){
+      const id = 'c'+Date.now();
+      c[id] = {id, title:'Neuer Chat', msgs:[], ts:Date.now()};
+      cid = id; saveChats(c); renderList();
+    }
+    const ch = getChats()[cid];
+    ch.msgs.push({r:'user', role:'user', t:text, content:fullContent, files:filesToSend.map(f=>({name:f.name,type:f.type,dataUrl:f.dataUrl}))});
+    if(ch.title==='Neuer Chat') ch.title = (text||filesToSend[0]?.name||'Chat').slice(0,44);
+    ch.ts = Date.now();
+    const cc = getChats(); cc[cid] = ch; saveChats(cc);
+    renderList();
+    document.getElementById('chatTitle').textContent = ch.title;
+  }
+
+  addBubble('user', text, filesToSend.map(f=>({name:f.name,type:f.type,dataUrl:f.dataUrl})));
+  setBusy(true);
+  document.getElementById('em')?.remove();
+
+  const box = msgs();
+  const row = document.createElement('div'); row.className = 'row ai';
+  const av = document.createElement('div'); av.className = 'av ai'; av.textContent = 'R';
+  const bub = document.createElement('div'); bub.className = 'bub ai';
+  if(didSearch){
+    bub.innerHTML = '<div class="search-badge">🔍 Websuche läuft…</div><div class="tdots"><span class="td"></span><span class="td"></span><span class="td"></span></div>';
+  } else {
+    bub.innerHTML = '<div class="tdots"><span class="td"></span><span class="td"></span><span class="td"></span></div>';
+  }
+  row.append(av, bub); box.appendChild(row); box.scrollTop = box.scrollHeight;
+
+  const history = currentUser
+    ? (getChats()[cid]?.msgs||[]).map(m => ({role:m.role||m.r, content:m.content||m.t}))
+    : [];
+  if(!history.length || history[history.length-1]?.content !== fullContent){
+    history.push({role:'user', content:fullContent});
+  }
+
+  abort = new AbortController();
+  try{
+    let final = '';
+    await callAI(history, chunk => {
+      final = chunk;
+      bub.innerHTML = fmt(chunk) + '<span class="cur"></span>';
+      attachCopyBtns(bub);
+      box.scrollTop = box.scrollHeight;
+    });
+    const badge = didSearch ? '<div class="search-badge done">🔍 Basiert auf Websuche</div>' : '';
+    bub.innerHTML = badge + fmt(final); attachCopyBtns(bub);
+    if(currentUser){
+      const cc = getChats();
+      if(cc[cid]){ cc[cid].msgs.push({r:'ai',role:'assistant',t:final,content:final}); saveChats(cc); }
+    }
+    st('Enter = Senden · Shift+Enter = Neue Zeile · 📎 Datei anhängen');
+  } catch(e){
+    bub.classList.add('err');
+    bub.innerHTML = '⚠️ ' + esc(e.message||'Fehler');
+    st('');
+  }
+  setBusy(false); inp().focus();
+}
+
+function buildFileContextFrom(files){
+  if(!files.length) return '';
+  let ctx = '\n\n--- Angehängte Dateien ---\n';
+  files.forEach(f => {
+    if(f.type === 'text'){
+      const preview = f.content.length > 4000 ? f.content.slice(0,4000)+'\n... [abgeschnitten]' : f.content;
+      ctx += `\n[Datei: ${f.name}]\n\`\`\`\n${preview}\n\`\`\`\n`;
+    } else {
+      ctx += `\n[Bild: ${f.name}] — Nutzer hat ein Bild angehängt.\n`;
+    }
+  });
+  return ctx;
+}
+
+function setBusy(v){
+  busy = v; inp().disabled = v;
+  document.getElementById('abtn').disabled = v;
+  const b = document.getElementById('sbtn');
+  if(v){
+    b.className='bcancel'; b.innerHTML='✕'; b.onclick=()=>{ abort?.abort(); }; b.disabled=false;
+  } else {
+    b.className='bsend';
+    b.innerHTML='<svg viewBox="0 0 16 16" fill="currentColor"><path d="M15.854.146a.5.5 0 0 1 .11.54l-5.819 14.547a.75.75 0 0 1-1.329.124l-3.178-4.995L.643 7.184a.75.75 0 0 1 .124-1.33L15.314.037a.5.5 0 0 1 .54.11z"/></svg>';
+    b.onclick=send; b.disabled=false;
+  }
+}
+
+function onKey(e){ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); send(); } }
+function resize(el){ el.style.height='auto'; el.style.height=Math.min(el.scrollHeight,160)+'px'; }
+function q(t){ if(busy)return; inp().value=t; resize(inp()); send(); }
+function openSb(){ document.getElementById('sb').classList.add('open'); document.getElementById('ov').classList.add('show'); }
+function closeSb(){ document.getElementById('sb').classList.remove('open'); document.getElementById('ov').classList.remove('show'); }
+function inp(){ return document.getElementById('inp') }
+function msgs(){ return document.getElementById('msgs') }
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+function initApp(){
+  renderFooter();
+  if(currentUser){
+    const c = getChats(), keys = Object.keys(c).sort((a,b) => c[b].ts-c[a].ts);
+    if(keys.length){ cid=keys[0]; renderList(); renderMsgs(); }
+    else newChat();
+  } else {
+    renderList();
+    msgs().innerHTML = emptyHTML();
+  }
+  inp().focus();
+}
+
+// ─── STARTUP ──────────────────────────────────────────────────────────────────
+(function(){
+  // Check for existing session
+  const session = loadSession();
+  if(session !== null && session !== ''){
+    const users = getUsers();
+    if(users[session]){
+      currentUser = session;
+      document.getElementById('authModal').classList.remove('show');
+      initApp();
+      return;
+    }
+  } else if(session === ''){
+    // Was a guest before — skip modal
+    document.getElementById('authModal').classList.remove('show');
+    guestMode();
+    return;
+  }
+  // Show modal — init Google auth once GSI loads
+  const tryGoogle = () => { if(typeof google !== 'undefined') initGoogleAuth(); else setTimeout(tryGoogle, 500); };
+  tryGoogle();
+})();
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ─── VOICE CALL & CAMERA ─────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════════
+
+const VISION_MODEL = 'meta-llama/llama-4-scout-17b-16e-instruct';
+
+let callActive   = false;
+let callMicOn    = false;
+let callCamOn    = false;
+let callStream   = null;   // camera MediaStream
+let recognition  = null;   // SpeechRecognition instance
+let callDurTimer = null;
+let callSeconds  = 0;
+let callMsgHistory = [];   // [{role, content}] for the call session
+let ttsQueue     = [];
+let ttsSpeaking  = false;
+let micWasActive = false;  // pause mic while AI speaks
+
+// ── CALL UI HELPERS ──────────────────────────────────────────────────────────
+function setCallStatus(text, cls=''){
+  const el = document.getElementById('callStatus');
+  el.textContent = text;
+  el.className = 'call-status ' + cls;
+}
+function setCallTranscript(text){
+  const el = document.getElementById('callTranscript');
+  el.textContent = text || '...';
+}
+function setCallWave(mode){ // 'idle' | 'user' | 'ai'
+  const wave = document.getElementById('callWave');
+  const bars = wave.querySelectorAll('.cw-bar');
+  bars.forEach(b => { b.classList.remove('green'); });
+  if(mode === 'idle'){
+    wave.classList.add('paused');
+  } else {
+    wave.classList.remove('paused');
+    if(mode === 'ai') bars.forEach(b => b.classList.add('green'));
+  }
+}
+function setCallAvatar(mode){
+  const av = document.getElementById('callAvatar');
+  av.className = 'call-avatar ' + (mode === 'speaking' ? 'speaking' : mode === 'listening' ? 'listening' : '');
+}
+function updateDur(){
+  callSeconds++;
+  const m = Math.floor(callSeconds/60), s = callSeconds%60;
+  document.getElementById('callDur').textContent = `${m}:${s.toString().padStart(2,'0')}`;
+}
+
+// ── START CALL ────────────────────────────────────────────────────────────────
+function startCall(){
+  if(callActive) return;
+  callActive = true;
+  callSeconds = 0;
+  callMsgHistory = [];
+  document.getElementById('callOverlay').classList.add('show');
+  document.getElementById('callTbarBtn').classList.add('active');
+  document.getElementById('callDur').textContent = '0:00';
+  document.getElementById('noSpeech').textContent = '';
+  callDurTimer = setInterval(updateDur, 1000);
+  setCallStatus('Tippe auf 🎤 um zu sprechen');
+  setCallTranscript('Hallo! Tippe auf das Mikrofon und sprich mit mir.');
+  setCallWave('idle');
+  setCallAvatar('');
+  // Greet the user
+  speakAI('Hallo! Wie kann ich dir helfen?');
+}
+
+// ── END CALL ──────────────────────────────────────────────────────────────────
+function endCall(){
+  callActive = false;
+  stopMic();
+  stopCam();
+  stopTTS();
+  clearInterval(callDurTimer);
+  document.getElementById('callOverlay').classList.remove('show');
+  document.getElementById('callTbarBtn').classList.remove('active');
+  document.getElementById('micBtn').className = 'cc-btn cc-mic';
+  document.getElementById('micBtn').textContent = '🎤';
+  setCallWave('idle');
+  setCallAvatar('');
+}
+
+// ── MICROPHONE ────────────────────────────────────────────────────────────────
+function toggleMic(){
+  if(!callActive) return;
+  if(callMicOn) stopMic();
+  else startMic();
+}
+
+function startMic(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){
+    document.getElementById('noSpeech').textContent = '⚠ Spracheingabe nicht unterstützt (Chrome empfohlen)';
+    return;
+  }
+  if(recognition){ try{ recognition.abort(); }catch{} recognition = null; }
+
+  callMicOn = true;
+  setMicActiveUI();
+
+  recognition = new SR();
+  recognition.continuous = true;   // ← bleibt aktiv bis toggleMic() stoppt
+  recognition.interimResults = true;
+  recognition.lang = navigator.language || 'de-DE';
+  recognition.maxAlternatives = 1;
+
+  recognition.onstart = () => {
+    document.getElementById('noSpeech').textContent = '';
+    setCallStatus('Ich höre dich…', 'listening');
+    setCallWave('user');
+    setCallAvatar('listening');
+  };
+
+  recognition.onresult = (e) => {
+    let interim = '', final = '';
+    for(let i = e.resultIndex; i < e.results.length; i++){
+      const t = e.results[i][0].transcript;
+      if(e.results[i].isFinal) final += t; else interim += t;
+    }
+    if(interim) setCallTranscript(interim);
+    if(final.trim()) onUserSpeech(final.trim());
+  };
+
+  recognition.onnomatch = () => {
+    document.getElementById('noSpeech').textContent = '⚠ Nichts verstanden – nochmal sprechen';
+  };
+
+  recognition.onerror = (e) => {
+    if(e.error === 'no-speech'){
+      // no-speech is normal with continuous=true — just keep going
+    } else if(e.error === 'aborted'){
+      // intentional stop — do nothing
+    } else {
+      document.getElementById('noSpeech').textContent = '⚠ Fehler: ' + e.error;
+      stopMic();
+    }
+  };
+
+  recognition.onend = () => {
+    // If mic is still supposed to be ON (not manually stopped), restart
+    if(callMicOn && callActive && !ttsSpeaking){
+      try{ recognition.start(); }catch{ stopMic(); }
+    } else if(!callMicOn){
+      resetMicUI();
+    }
+  };
+
+  try{ recognition.start(); }
+  catch(err){
+    document.getElementById('noSpeech').textContent = '⚠ '+err.message;
+    callMicOn = false;
+    resetMicUI();
+  }
+}
+
+function stopMic(){
+  callMicOn = false;
+  if(recognition){ try{ recognition.abort(); }catch{} recognition = null; }
+  resetMicUI();
+}
+
+// Pause recognition without changing the toggle state (used internally)
+function pauseMic(){
+  if(recognition){ try{ recognition.abort(); }catch{} recognition = null; }
+  // callMicOn stays as-is — user's toggle intention is preserved
+}
+
+function setMicActiveUI(){
+  const btn = document.getElementById('micBtn');
+  btn.textContent = '🔴';
+  btn.className = 'cc-btn cc-mic muted';
+}
+
+function resetMicUI(){
+  const btn = document.getElementById('micBtn');
+  btn.textContent = '🎤';
+  btn.className = 'cc-btn cc-mic';
+  if(!ttsSpeaking){
+    setCallStatus('Tippe auf 🎤 um zu sprechen');
+    setCallWave('idle');
+    setCallAvatar('');
+  }
+}
+
+// ── USER SPEECH → AI ──────────────────────────────────────────────────────────
+async function onUserSpeech(text){
+  pauseMic(); // pause recognition but keep toggle state intact
+  setCallTranscript('Du: ' + text);
+  setCallStatus('RamiAI denkt…');
+  setCallWave('idle');
+  setCallAvatar('');
+
+  // Optionally capture a camera frame
+  let camFrameB64 = null;
+  if(callCamOn){
+    try{ camFrameB64 = captureFrame(); }catch{}
+  }
+
+  // Build message
+  let userContent;
+  if(camFrameB64){
+    userContent = [
+      { type:'text', text: text + '\n(Der Nutzer hat die Kamera aktiv — analysiere auch was du siehst.)' },
+      { type:'image_url', image_url:{ url:'data:image/jpeg;base64,'+camFrameB64 } }
+    ];
+  } else {
+    userContent = text;
+  }
+
+  callMsgHistory.push({ role:'user', content: userContent });
+
+  try{
+    const reply = await callAskAI(camFrameB64 !== null);
+    callMsgHistory.push({ role:'assistant', content: reply });
+    // Also add to chat history if logged in
+    if(currentUser && cid){
+      const cc = getChats();
+      if(cc[cid]){
+        cc[cid].msgs.push({r:'user',role:'user',t:text,content:text});
+        cc[cid].msgs.push({r:'ai',role:'assistant',t:reply,content:reply});
+        saveChats(cc);
+        renderList();
+      }
+    }
+    speakAI(reply);
+  } catch(e){
+    setCallStatus('Verbindungsfehler – nochmal versuchen');
+    setCallTranscript('⚠ '+e.message);
+    setCallWave('idle');
+  }
+}
+
+// ── AI CALL REQUEST ───────────────────────────────────────────────────────────
+async function callAskAI(useVision){
+  const callSys = getSys() + '\n\nDu bist gerade in einem Sprachanruf. Antworte KURZ und natürlich (1-3 Sätze). Kein Markdown, keine Aufzählungen — nur normaler fließender Text.';
+  const systemMsg = { role:'system', content: callSys };
+
+  // Text-only history (strip image blobs from history to keep it clean)
+  const textHistory = callMsgHistory.slice(-10).map(m => ({
+    role: m.role,
+    content: typeof m.content === 'string' ? m.content
+           : Array.isArray(m.content) ? (m.content.find(p=>p.type==='text')?.text || '') : ''
+  }));
+
+  // Try Groq vision model if camera frame present, else text model
+  const reply = await tryGroqCall(useVision, systemMsg, textHistory)
+             || await tryGroqCall(false, systemMsg, textHistory)
+             || await tryPollinationCall(callSys, textHistory);
+
+  if(!reply) throw new Error('Keine Antwort erhalten.');
+  return reply;
+}
+
+async function tryGroqCall(useVision, systemMsg, textHistory){
+  const model = useVision ? VISION_MODEL : 'llama-3.3-70b-versatile';
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 15000); // 15s timeout
+
+  let messages = [systemMsg, ...textHistory];
+
+  // If vision: attach image to the last user message
+  if(useVision && callMsgHistory.length){
+    const last = callMsgHistory[callMsgHistory.length-1];
+    if(Array.isArray(last.content)){
+      messages = [systemMsg, ...textHistory.slice(0,-1), { role:'user', content: last.content }];
+    }
+  }
+
+  try{
+    const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+API_KEY},
+      signal: ctrl.signal,
+      body: JSON.stringify({ model, messages, temperature:0.7, max_tokens:180 })
+    });
+    clearTimeout(timer);
+    if(!r.ok) return null;
+    const data = await r.json();
+    return data.choices?.[0]?.message?.content?.trim() || null;
+  } catch(e){
+    clearTimeout(timer);
+    return null;
+  }
+}
+
+async function tryPollinationCall(sysPrompt, textHistory){
+  try{
+    const ctx = textHistory.map(m => (m.role==='user'?'User':'Assistant')+': '+m.content).join('\n');
+    const prompt = sysPrompt + '\n\n' + ctx + '\n\nAssistant:';
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 12000);
+    const url = 'https://text.pollinations.ai/' + encodeURIComponent(prompt)
+              + '?model=openai&nologo=true&seed=' + Math.floor(Math.random()*99999);
+    const r = await fetch(url, { signal: ctrl.signal });
+    clearTimeout(timer);
+    if(!r.ok) return null;
+    const text = await r.text();
+    return text.trim() || null;
+  } catch(e){
+    return null;
+  }
+}
+
+// ── TEXT-TO-SPEECH ────────────────────────────────────────────────────────────
+function speakAI(text){
+  // Strip markdown
+  const clean = text
+    .replace(/```[\s\S]*?```/g,'')
+    .replace(/`[^`]+`/g, m => m.slice(1,-1))
+    .replace(/\*\*(.*?)\*\*/g,'$1')
+    .replace(/\*(.*?)\*/g,'$1')
+    .replace(/^#+\s/gm,'')
+    .replace(/<[^>]+>/g,'')
+    .trim();
+
+  setCallTranscript('RamiAI: ' + clean);
+  setCallStatus('RamiAI spricht…', 'speaking');
+  setCallWave('ai');
+  setCallAvatar('speaking');
+
+  if(!window.speechSynthesis){ return; }
+  stopTTS();
+
+  const utterance = new SpeechSynthesisUtterance(clean);
+  utterance.lang = navigator.language || 'de-DE';
+  utterance.rate = 1.05;
+  utterance.pitch = 1.0;
+
+  // Pick a good voice if available
+  const voices = speechSynthesis.getVoices();
+  const preferred = voices.find(v =>
+    (v.lang.startsWith('de') || v.lang.startsWith(navigator.language?.split('-')[0]||'de')) && !v.localService
+  ) || voices.find(v => v.lang.startsWith(navigator.language?.split('-')[0]||'de')) || voices[0];
+  if(preferred) utterance.voice = preferred;
+
+  const onDone = () => {
+    ttsSpeaking = false;
+    setCallWave('idle');
+    setCallAvatar('');
+    if(callActive){
+      setTimeout(() => {
+        if(!callActive) return;
+        if(callMicOn){
+          // Toggle was ON — restart listening
+          startMic();
+        } else {
+          setCallStatus('Tippe auf 🎤 um zu sprechen');
+        }
+      }, 350);
+    }
+  };
+  utterance.onend   = onDone;
+  utterance.onerror = onDone;
+
+  ttsSpeaking = true;
+  speechSynthesis.speak(utterance);
+}
+
+function stopTTS(){
+  ttsSpeaking = false;
+  if(window.speechSynthesis) speechSynthesis.cancel();
+}
+
+// ── CAMERA ────────────────────────────────────────────────────────────────────
+async function toggleCam(){
+  if(!callActive) return;
+  if(callCamOn) stopCam();
+  else await startCam();
+}
+
+async function startCam(){
+  try{
+    callStream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:'user' }, audio:false });
+    const vid = document.getElementById('camVideo');
+    vid.srcObject = callStream;
+    vid.style.display = 'block';
+    document.getElementById('camOff').style.display = 'none';
+    document.getElementById('camBadge').style.display = 'flex';
+    document.getElementById('camBtn').classList.add('active');
+    document.getElementById('camBtn').textContent = '🟢';
+    callCamOn = true;
+  } catch(e){
+    document.getElementById('noSpeech').textContent = '⚠ Kamera-Zugriff verweigert: ' + e.message;
+  }
+}
+
+function stopCam(){
+  callCamOn = false;
+  if(callStream){ callStream.getTracks().forEach(t => t.stop()); callStream = null; }
+  const vid = document.getElementById('camVideo');
+  vid.srcObject = null; vid.style.display = 'none';
+  document.getElementById('camOff').style.display = 'flex';
+  document.getElementById('camBadge').style.display = 'none';
+  document.getElementById('camBtn').classList.remove('active');
+  document.getElementById('camBtn').textContent = '📷';
+}
+
+function captureFrame(){
+  const vid = document.getElementById('camVideo');
+  const canvas = document.createElement('canvas');
+  canvas.width  = Math.min(vid.videoWidth,  640);
+  canvas.height = Math.min(vid.videoHeight, 480);
+  canvas.getContext('2d').drawImage(vid, 0, 0, canvas.width, canvas.height);
+  // Return base64 JPEG without data URI prefix
+  return canvas.toDataURL('image/jpeg', 0.7).split(',')[1];
+}
+</script>
+</body>
+</html>
